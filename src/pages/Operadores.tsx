@@ -284,6 +284,16 @@ function EncarregadosTab({ isAdmin }: { isAdmin: boolean }) {
         ...(editingEnc ? {} : { createdAt: serverTimestamp() }),
       };
 
+      // Encarregado também participa do diretório usado para atribuição em obras.
+      await setDoc(doc(db, 'operadores', id), {
+        nome: formData.nome,
+        sobrenome: formData.sobrenome,
+        funcao: formData.funcao,
+        email: formData.email,
+        role: 'operator',
+        ...(editingEnc ? { updatedAt: serverTimestamp() } : { createdAt: serverTimestamp() }),
+      });
+
       // Atualiza lista imediatamente (resposta rápida) — Realtime confirma logo depois
       setOptimisticEncs(prev => [...prev.filter(e => e.id !== id), { ...payload }]);
 

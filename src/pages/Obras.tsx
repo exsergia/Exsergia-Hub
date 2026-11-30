@@ -58,16 +58,6 @@ function normalizeSearch(value?: string) {
     .trim();
 }
 
-function getTeamCategoryFromCostCenter(centroCusto?: string) {
-  const normalized = normalizeSearch(centroCusto);
-  if (normalized.includes('eletric')) return 'Eletrica';
-  if (normalized.includes('hidraul')) return 'Hidraulica';
-  if (normalized.includes('manutenc')) return 'Manutencao';
-  if (normalized.includes('loca')) return 'Locacao';
-  if (normalized.includes('outro')) return 'Outros';
-  return 'Todas';
-}
-
 function operatorMatchesTeamCategory(op: Operator, category: string) {
   if (category === 'Todas') return true;
   const keywords = TEAM_CATEGORY_MATCHERS[category] || [];
@@ -697,16 +687,33 @@ function ObraDetails({
   const navigate = useNavigate();
   const [atividadesSnap, , atividadesError] = useCollection(query(collection(db, 'atividades'), where('obraId', '==', obra.id)));
   const [operadoresSnap, , operadoresError] = useCollection(collection(db, 'operadores_diretorio'));
+  const [encarregadosSnap, , encarregadosError] = useCollection(collection(db, 'encarregados'));
   const [activeTab, setActiveTab] = usePersistedTab<'progresso' | 'equipe' | 'informacoes'>('tab-obra-detalhes', 'progresso');
 
   const atividades = (atividadesSnap?.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Atividade[]) || [];
-  const todosOperadores = (operadoresSnap?.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Operator[]) || [];
-  const loadError = atividadesError || operadoresError;
+  const todosOperadores = useMemo(() => {
+    const operadores = (operadoresSnap?.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Operator[]) || [];
+    const encarregados = (encarregadosSnap?.docs.map(doc => {
+      const data = doc.data() as any;
+      return {
+        id: data.operadorId || doc.id,
+        nome: data.nome || '',
+        sobrenome: data.sobrenome || '',
+        funcao: data.funcao || 'Encarregado de Obra',
+        email: data.email || '',
+        role: 'operator',
+      } as Operator;
+    }) || []) as Operator[];
+
+    const idsOperadores = new Set(operadores.map(op => op.id));
+    return [...operadores, ...encarregados.filter(enc => !idsOperadores.has(enc.id))];
+  }, [operadoresSnap, encarregadosSnap]);
+  const loadError = atividadesError || operadoresError || encarregadosError;
 
   // Estado local otimista para equipe — UI responde na hora sem esperar Realtime
   const [equipeLocal, setEquipeLocal] = useState(obra.equipe || []);
   const [idsLocal, setIdsLocal] = useState(obra.operadoresIds || []);
-  const [teamCategoryFilter, setTeamCategoryFilter] = useState(() => getTeamCategoryFromCostCenter(obra.centroCusto));
+  const [teamCategoryFilter, setTeamCategoryFilter] = useState('Todas');
   const [teamSearch, setTeamSearch] = useState('');
   const [rolesLocal, setRolesLocal] = useState<Record<string, 'admin' | 'operator'>>(() => {
     const r: Record<string, 'admin' | 'operator'> = {};
@@ -717,7 +724,7 @@ function ObraDetails({
   useEffect(() => {
     setEquipeLocal(obra.equipe || []);
     setIdsLocal(obra.operadoresIds || []);
-    setTeamCategoryFilter(getTeamCategoryFromCostCenter(obra.centroCusto));
+    setTeamCategoryFilter('Todas');
     setTeamSearch('');
   }, [obra.equipe, obra.operadoresIds, obra.centroCusto]);
 
