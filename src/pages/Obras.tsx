@@ -69,9 +69,14 @@ function getTeamCategoryFromCostCenter(centroCusto?: string) {
 }
 
 function operatorMatchesTeamCategory(op: Operator, category: string) {
-  if (category === 'Todas' || category === 'Outros') return true;
+  if (category === 'Todas') return true;
   const keywords = TEAM_CATEGORY_MATCHERS[category] || [];
   const funcao = normalizeSearch(op.funcao || '');
+  if (category === 'Outros') {
+    return !Object.values(TEAM_CATEGORY_MATCHERS).some(categoryKeywords =>
+      categoryKeywords.some(keyword => funcao.includes(keyword))
+    );
+  }
   return keywords.some(keyword => funcao.includes(keyword));
 }
 
@@ -702,6 +707,7 @@ function ObraDetails({
   const [equipeLocal, setEquipeLocal] = useState(obra.equipe || []);
   const [idsLocal, setIdsLocal] = useState(obra.operadoresIds || []);
   const [teamCategoryFilter, setTeamCategoryFilter] = useState(() => getTeamCategoryFromCostCenter(obra.centroCusto));
+  const [teamSearch, setTeamSearch] = useState('');
   const [rolesLocal, setRolesLocal] = useState<Record<string, 'admin' | 'operator'>>(() => {
     const r: Record<string, 'admin' | 'operator'> = {};
     todosOperadores.forEach(op => { r[op.id] = (op.role as any) || 'operator'; });
@@ -712,6 +718,7 @@ function ObraDetails({
     setEquipeLocal(obra.equipe || []);
     setIdsLocal(obra.operadoresIds || []);
     setTeamCategoryFilter(getTeamCategoryFromCostCenter(obra.centroCusto));
+    setTeamSearch('');
   }, [obra.equipe, obra.operadoresIds, obra.centroCusto]);
 
   useEffect(() => {
@@ -720,19 +727,27 @@ function ObraDetails({
     setRolesLocal(r);
   }, [operadoresSnap]);
 
-  const operadoresFiltrados = useMemo(
+  const operadoresDaCategoria = useMemo(
     () => todosOperadores.filter(op => operatorMatchesTeamCategory(op, teamCategoryFilter)),
     [todosOperadores, teamCategoryFilter]
   );
 
-  const allFilteredAssigned = operadoresFiltrados.length > 0 && operadoresFiltrados.every(op => idsLocal.includes(op.id));
+  const operadoresFiltrados = useMemo(() => {
+    const searchNormalized = normalizeSearch(teamSearch);
+    if (!searchNormalized) return operadoresDaCategoria;
+    return operadoresDaCategoria.filter(op =>
+      normalizeSearch(`${op.nome || ''} ${op.sobrenome || ''} ${op.funcao || ''} ${op.email || ''}`).includes(searchNormalized)
+    );
+  }, [operadoresDaCategoria, teamSearch]);
+
+  const allFilteredAssigned = operadoresDaCategoria.length > 0 && operadoresDaCategoria.every(op => idsLocal.includes(op.id));
 
   const handleAssignFilteredOperators = async () => {
     if (!isAdmin) {
       notify('warning', 'Acesso restrito', 'Somente administradores podem alterar a equipe da obra.');
       return;
     }
-    if (operadoresFiltrados.length === 0) {
+    if (operadoresDaCategoria.length === 0) {
       notify('warning', 'Sem operadores', 'Nao ha operadores nesta categoria para selecionar.');
       return;
     }
@@ -747,7 +762,7 @@ function ObraDetails({
     const newIds = [...idsLocal];
     const newEquipe = [...equipeLocal];
 
-    operadoresFiltrados.forEach(op => {
+    operadoresDaCategoria.forEach(op => {
       if (existingIds.has(op.id)) return;
       existingIds.add(op.id);
       newIds.push(op.id);
@@ -1018,7 +1033,7 @@ function ObraDetails({
             <p className="text-zinc-500 text-sm">Selecione os operadores que fazem parte da equipe principal desta obra.</p>
           </div>
 
-          <div className="grid sm:grid-cols-[minmax(0,24rem)_auto] gap-3 items-end">
+          <div className="grid sm:grid-cols-[minmax(0,24rem)_minmax(0,18rem)_auto] gap-3 items-end">
             <div className="space-y-2">
             <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest pl-1">Categoria da equipe</label>
             <div className="relative">
@@ -1040,16 +1055,29 @@ function ObraDetails({
               <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 pointer-events-none" />
             </div>
             </div>
+            <div className="space-y-2">
+              <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest pl-1">Buscar pessoa</label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
+                <input
+                  type="search"
+                  value={teamSearch}
+                  onChange={(e) => setTeamSearch(e.target.value)}
+                  placeholder="Nome ou função"
+                  className="w-full h-[42px] pl-9 pr-3 bg-white border border-zinc-200 rounded-xl text-sm text-zinc-700 focus:outline-none focus:ring-2 focus:ring-zinc-900/10"
+                />
+              </div>
+            </div>
             {isAdmin && (
               <button
                 type="button"
                 onClick={handleAssignFilteredOperators}
-                disabled={operadoresFiltrados.length === 0 || allFilteredAssigned}
+                disabled={operadoresDaCategoria.length === 0 || allFilteredAssigned}
                 className={cn(
                   "h-[42px] px-4 rounded-xl text-xs font-bold uppercase tracking-widest transition-all border flex items-center justify-center gap-2",
                   allFilteredAssigned
                     ? "bg-green-50 text-green-700 border-green-200 cursor-default"
-                    : operadoresFiltrados.length === 0
+                    : operadoresDaCategoria.length === 0
                       ? "bg-zinc-100 text-zinc-400 border-zinc-200 cursor-not-allowed"
                       : "bg-zinc-900 text-white border-zinc-900 hover:bg-zinc-800 shadow-sm"
                 )}
@@ -1059,6 +1087,15 @@ function ObraDetails({
               </button>
             )}
           </div>
+
+          {operadoresFiltrados.length === 0 && (
+            <div className="py-10 text-center bg-white rounded-2xl border border-dashed border-zinc-200">
+              <User className="w-8 h-8 text-zinc-200 mx-auto mb-2" />
+              <p className="text-sm font-medium text-zinc-500">
+                {teamSearch ? 'Nenhuma pessoa encontrada com essa busca.' : 'Nenhum operador encontrado nesta categoria.'}
+              </p>
+            </div>
+          )}
 
           <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4">
             {operadoresFiltrados.map(op => {
