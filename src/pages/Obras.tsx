@@ -58,6 +58,12 @@ function normalizeSearch(value?: string) {
     .trim();
 }
 
+function getErrorMessage(error: unknown) {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === 'object' && 'message' in error) return String(error.message);
+  return 'O banco de dados recusou a alteração. Verifique sua conexão e permissões.';
+}
+
 function operatorMatchesTeamCategory(op: Operator, category: string) {
   if (category === 'Todas') return true;
   const keywords = TEAM_CATEGORY_MATCHERS[category] || [];
@@ -785,6 +791,7 @@ function ObraDetails({
     } catch (err) {
       setEquipeLocal(prevEquipe);
       setIdsLocal(prevIds);
+      notify('error', 'Não foi possível atualizar a equipe', getErrorMessage(err));
       handleFirestoreError(err, OperationType.WRITE, 'obras-operators-bulk');
     }
   };
@@ -815,6 +822,7 @@ function ObraDetails({
     } catch (err) {
       setEquipeLocal(prevEquipe);
       setIdsLocal(prevIds);
+      notify('error', 'Não foi possível atualizar a equipe', getErrorMessage(err));
       handleFirestoreError(err, OperationType.WRITE, 'obras-operators');
     }
   };
