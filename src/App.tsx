@@ -19,7 +19,6 @@ import {
   LayoutDashboard,
   HardHat,
   Package,
-  ClipboardCheck,
   Hammer,
   Truck,
   Users,
@@ -96,7 +95,6 @@ const withTimeout = async <T,>(promise: Promise<T>, timeoutMs = 8000, label = 'O
 const Dashboard = React.lazy(() => import('./pages/Dashboard'));
 const Obras = React.lazy(() => import('./pages/Obras'));
 const Materiais = React.lazy(() => import('./pages/Materiais'));
-const Checklist = React.lazy(() => import('./pages/Checklist'));
 const Operadores = React.lazy(() => import('./pages/Operadores'));
 const Financeiro = React.lazy(() => import('./pages/Financeiro'));
 const Relatorios = React.lazy(() => import('./pages/Relatorios'));
@@ -500,7 +498,6 @@ function App() {
                     <Route path="/" element={<Dashboard />} />
                     <Route path="/obras" element={(isAdmin || isEncarregado) ? <Obras /> : <Navigate to="/" replace />} />
                     <Route path="/materiais" element={<Materiais />} />
-                    <Route path="/checklist" element={isAdmin ? <Checklist /> : <Navigate to="/" replace />} />
                     <Route path="/operadores" element={isAdmin ? <Operadores /> : <Navigate to="/" replace />} />
                     <Route path="/financeiro" element={isAdmin ? <Financeiro /> : <Navigate to="/" replace />} />
                     <Route path="/relatorios" element={canReports ? <Relatorios /> : <Navigate to="/" replace />} />
@@ -661,7 +658,7 @@ function TermoLGPDModal({ open, onClose, onAccept }: { open: boolean; onClose: (
 
           <p><strong>1. Aceite e Objeto.</strong> Ao criar uma conta e utilizar o aplicativo Controle de Obras Exsergia ("Aplicativo"), você declara ter lido, compreendido e concordado com este Termo de Uso e com a Política de Privacidade, em conformidade com a Lei nº 13.709/2018 (Lei Geral de Proteção de Dados — LGPD).</p>
 
-          <p><strong>2. Dados Coletados.</strong> Para o funcionamento do serviço, coletamos e tratamos dados pessoais como nome, sobrenome, e-mail, telefone e CPF, além de dados operacionais inseridos no uso do Aplicativo (obras, materiais, atividades, fotos, registros de ferramentas, checklists e geolocalização).</p>
+          <p><strong>2. Dados Coletados.</strong> Para o funcionamento do serviço, coletamos e tratamos dados pessoais como nome, sobrenome, e-mail, telefone e CPF, além de dados operacionais inseridos no uso do Aplicativo (obras, materiais, atividades, fotos, registros de ferramentas e geolocalização).</p>
 
           <p><strong>2.1. Responsabilidade sobre Ferramentas.</strong> Ao aceitar este termo, você declara que leu, compreendeu e assinou junto ao RH a documentação interna referente ao uso, retirada, guarda e devolução de ferramentas, comprometendo-se a cumprir as orientações e responsabilidades ali previstas.</p>
 
@@ -1231,7 +1228,6 @@ function Layout({ children }: { children: React.ReactNode }) {
     { label: 'Dashboard', icon: LayoutDashboard, path: '/' },
     { label: 'Obras', icon: HardHat, path: '/obras', adminOnly: true },
     { label: 'Materiais', icon: Package, path: '/materiais' },
-    { label: 'Checklist Diário', icon: ClipboardCheck, path: '/checklist', adminOnly: true },
     { label: 'Operadores', icon: Users, path: '/operadores', adminOnly: true },
     { label: 'Progresso Físico', icon: Activity, path: '/progresso' },
     { label: 'Financeiro', icon: DollarSign, path: '/financeiro', adminOnly: true, soAdmin: true },

@@ -99,7 +99,6 @@ Principais tabelas:
 - `obras`
 - `atividades`
 - `materiais`
-- `checklists`
 - `progresso_diario`
 - `operadores`
 - `admin_access`

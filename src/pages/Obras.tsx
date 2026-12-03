@@ -23,7 +23,6 @@ import {
   Pencil,
   ExternalLink,
   ShieldCheck,
-  ClipboardCheck,
   AlertCircle
 } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -879,12 +878,6 @@ function ObraDetails({
     }
   };
 
-  const handleStartChecklist = () => {
-    localStorage.setItem('rascunho-checklist-obra', JSON.stringify(obra.id));
-    localStorage.setItem('rascunho-checklist-etapa', JSON.stringify(1));
-    navigate('/checklist');
-  };
-
   const handleUpdateAtividade = async (id: string, qty: number) => {
     if (!isAdmin) {
       notify('warning', 'Acesso restrito', 'Somente administradores podem alterar o progresso da obra.');
@@ -941,13 +934,6 @@ function ObraDetails({
               <span className="truncate">Editar</span>
             </button>
           )}
-          <button
-            onClick={handleStartChecklist}
-            className="flex-1 px-3 py-2 bg-zinc-900 text-white rounded-lg text-xs font-bold uppercase tracking-widest hover:bg-zinc-700 transition-all flex items-center justify-center gap-1.5"
-          >
-            <ClipboardCheck className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Fazer Checklist</span>
-          </button>
           {isAdmin && obra.status !== 'Concluída' && (
             <button
               onClick={() => onUpdateStatus(obra.id, 'Concluída')}

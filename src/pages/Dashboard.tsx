@@ -17,15 +17,13 @@ import {
   Activity,
   HardHat,
   Package,
-  CheckCircle2,
-  ArrowUpRight,
   AlertCircle
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../App';
-import { Atividade, Checklist, Material } from '../types';
+import { Atividade, Material } from '../types';
 import { parseDate } from '../lib/dateUtils';
 import { getLocalDateKey } from '../lib/progress';
 
@@ -66,35 +64,21 @@ function saudacaoPorHorario() {
 }
 
 export default function Dashboard() {
-  const { user, userProfile, isAdmin } = useAuth();
+  const { user, userProfile } = useAuth();
   const navigate = useNavigate();
   const [obrasSnap, loading, obrasError] = useCollection(collection(db, 'obras'));
   const [materiaisSnap, , materiaisError] = useCollection(collection(db, 'materiais'));
   const [atividadesSnap, , atividadesError] = useCollection(collection(db, 'atividades'));
-  const [checklistsSnap, , checklistsError] = useCollection(collection(db, 'checklists'));
   const [progressoDiarioSnap, , progressoDiarioError] = useCollection(collection(db, 'progresso_diario'));
   const [ultimasEntregasSnap, , ultimasEntregasError] = useCollection(query(collection(db, 'materiais'), orderBy('dataEntrega', 'desc'), limit(5)));
-  const [ultimosChecklistsSnap, , ultimosChecklistsError] = useCollection(query(collection(db, 'checklists'), orderBy('data', 'desc'), limit(5)));
 
   const materiais = (materiaisSnap?.docs.map((doc: any) => ({ id: doc.id, ...doc.data() })) as Material[]) || [];
   const atividades = (atividadesSnap?.docs.map((doc: any) => ({ id: doc.id, ...doc.data() })) as Atividade[]) || [];
-  const checklists = (checklistsSnap?.docs.map((doc: any) => ({ id: doc.id, ...doc.data() })) as Checklist[]) || [];
   const progressoDiario = (progressoDiarioSnap?.docs.map((doc: any) => ({ id: doc.id, ...doc.data() }))) || [];
-  const loadError = obrasError || materiaisError || atividadesError || checklistsError || progressoDiarioError || ultimasEntregasError || ultimosChecklistsError;
-  const canOpenReports = isAdmin || (userProfile?.email || user?.email || '').trim().toLowerCase() === 'contasapagar@exsergia.eng.br';
+  const loadError = obrasError || materiaisError || atividadesError || progressoDiarioError || ultimasEntregasError;
 
   const goToMaterials = () => {
     navigate('/materiais');
-  };
-
-  const goToReports = (checklistId?: string) => {
-    try {
-      localStorage.setItem('tab-relatorios', 'diarios');
-      if (checklistId) sessionStorage.setItem('relatorio-checklist-id', checklistId);
-    } catch {
-      // Storage pode falhar em alguns navegadores privados; a navegacao ainda funciona.
-    }
-    navigate('/relatorios');
   };
 
   const chartData = useMemo(() => {
@@ -113,11 +97,6 @@ export default function Dashboard() {
     });
 
     const totalPrevisto = atividades.reduce((sum, a) => sum + Number(a.quantidadePrevista || 0), 0);
-    const progressoChecklist = checklists.flatMap((checklist) => {
-      const dataChecklist = parseDate(checklist.data);
-      return (checklist.progresso || []).map((item) => ({ ...item, data: dataChecklist }));
-    }).filter((item) => item.data && Number(item.qtdExecutadaNoDia || 0) > 0);
-
     const progressoAtual = totalPrevisto > 0
       ? Math.min(100, (atividades.reduce((sum, a) => sum + Number(a.quantidadeExecutada || 0), 0) / totalPrevisto) * 100)
       : 0;
@@ -135,18 +114,7 @@ export default function Dashboard() {
       if (!totalPrevisto) { dia.progresso = 0; return; }
       if (index > hojeIndex) { dia.progresso = null; return; }
 
-      if (progressoChecklist.length) {
-        // Progresso via Checklist Diário: acumulado real por dia
-        const fimDoDia = new Date(inicioSemana);
-        fimDoDia.setDate(inicioSemana.getDate() + index);
-        fimDoDia.setHours(23, 59, 59, 999);
-        const executadoAteODia = progressoChecklist.reduce((sum, item) => {
-          if (!item.data || item.data.getTime() > fimDoDia.getTime()) return sum;
-          return sum + Number(item.qtdExecutadaNoDia || 0);
-        }, 0);
-        dia.progresso = Math.min(100, (executadoAteODia / totalPrevisto) * 100);
-        lastKnown = dia.progresso;
-      } else if (snapshotsSemana.length > 0) {
+      if (snapshotsSemana.length > 0) {
         // Progresso via snapshots diários: fill-forward com o último valor conhecido
         const dayDate = new Date(inicioSemana);
         dayDate.setDate(inicioSemana.getDate() + index);
@@ -178,7 +146,7 @@ export default function Dashboard() {
       entregas: Number(item.entregas.toFixed(2)),
       progresso: item.progresso !== null ? Number(item.progresso.toFixed(2)) : null,
     }));
-  }, [materiais, atividades, checklists, progressoDiario]);
+  }, [materiais, atividades, progressoDiario]);
 
   const stats = [
     {
@@ -192,12 +160,6 @@ export default function Dashboard() {
       value: formatNumber(materiais.reduce((sum, material) => sum + Number(material.quantidade || 0), 0)),
       icon: Package,
       color: 'bg-amber-50 text-amber-600 border-amber-100'
-    },
-    {
-      label: 'Checklists',
-      value: checklistsSnap?.size || 0,
-      icon: CheckCircle2,
-      color: 'bg-green-50 text-green-600 border-green-100'
     },
     {
       label: 'Atividades Pendentes',
@@ -230,9 +192,9 @@ export default function Dashboard() {
         />
       )}
 
-      <div data-tour="dash-kpis" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div data-tour="dash-kpis" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {loading ? (
-          Array(4).fill(0).map((_, i) => (
+          Array(3).fill(0).map((_, i) => (
             <div key={i} className="bg-white p-5 rounded-xl border border-zinc-200 shadow-sm flex items-start gap-4 animate-pulse">
               <div className="w-12 h-12 rounded-lg bg-zinc-100" />
               <div className="flex-1 space-y-2 pt-1">
@@ -312,7 +274,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div data-tour="dash-entregas" className="grid lg:grid-cols-2 gap-6 pb-8">
+      <div data-tour="dash-entregas" className="grid grid-cols-1 gap-6 pb-8">
         <div className="bg-white rounded-xl border border-zinc-200 shadow-sm overflow-hidden flex flex-col">
           <div className="p-5 border-b border-zinc-100 flex items-center justify-between">
             <h3 className="font-semibold text-zinc-900">Últimas Entregas</h3>
@@ -352,59 +314,6 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-zinc-200 shadow-sm overflow-hidden flex flex-col">
-          <div className="p-5 border-b border-zinc-100 flex items-center justify-between">
-            <h3 className="font-semibold text-zinc-900">Checklists Recentes</h3>
-            {canOpenReports && (
-              <button
-                type="button"
-                onClick={() => goToReports()}
-                className="text-xs font-semibold text-zinc-400 hover:text-zinc-900 transition-colors uppercase tracking-widest"
-              >
-                Ver Todos
-              </button>
-            )}
-          </div>
-          <div className="divide-y divide-zinc-100 flex-1">
-            {ultimosChecklistsSnap?.docs.length ? ultimosChecklistsSnap.docs.map((doc: any) => {
-               const data = doc.data();
-               return (
-                <div
-                  key={doc.id}
-                  role={canOpenReports ? 'button' : undefined}
-                  tabIndex={canOpenReports ? 0 : undefined}
-                  onClick={canOpenReports ? () => goToReports(doc.id) : undefined}
-                  onKeyDown={canOpenReports ? (e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      goToReports(doc.id);
-                    }
-                  } : undefined}
-                  className={`w-full p-4 flex items-center justify-between text-left group transition-colors ${canOpenReports ? 'hover:bg-zinc-50 cursor-pointer' : 'cursor-default'}`}
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="w-10 h-10 rounded-lg bg-zinc-100 flex items-center justify-center border border-zinc-200">
-                      <ClipboardCheck className="w-5 h-5 text-zinc-400" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold text-zinc-900 tracking-tight">Relatório de Conferência</p>
-                      <p className="text-xs text-zinc-500">Resp: {data.nomeResponsavel}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="h-2 w-2 rounded-full bg-green-500" />
-                    <span className="text-xs font-medium text-zinc-600">Finalizado</span>
-                    {canOpenReports && <ArrowUpRight className="w-4 h-4 text-zinc-300 group-hover:text-zinc-900 transition-colors ml-2" />}
-                  </div>
-                </div>
-              );
-            }) : (
-              <div className="p-12 text-center">
-                <p className="text-sm text-zinc-400">Nenhum checklist registrado.</p>
-              </div>
-            )}
-          </div>
-        </div>
       </div>
     </div>
   );
@@ -419,26 +328,5 @@ function DashboardLoadError({ title, message }: { title: string; message?: strin
         <p className="text-xs font-medium text-red-600 break-words">{message || 'Verifique permissoes e conexao com o banco.'}</p>
       </div>
     </div>
-  );
-}
-
-function ClipboardCheck(props: any) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
-      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
-      <path d="m9 14 2 2 4-4" />
-    </svg>
   );
 }

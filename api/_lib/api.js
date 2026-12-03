@@ -11,7 +11,6 @@ export const API_TABLES = new Set([
   'obras',
   'materiais',
   'atividades',
-  'checklists',
   'progresso_diario',
   'tools',
   'toolLogs',

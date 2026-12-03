@@ -2,12 +2,12 @@ import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { useCollection } from '../lib/supabaseHooks';
 import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy } from '../lib/supabaseDb';
 import { db, handleFirestoreError, OperationType } from '../lib/supabase';
-import { Equipamento, EquipamentoManutencao, EquipamentoLocacao, EquipamentoStatus, ManutencaoTipo, CustoItem, ManutencaoPeriodicidade, ManutencaoResultado } from '../types';
+import { Equipamento, EquipamentoManutencao, EquipamentoLocacao, EquipamentoStatus, ManutencaoTipo, CustoItem, ManutencaoPeriodicidade } from '../types';
 import { useAuth } from '../App';
 import { uploadPhoto } from '../lib/services';
 import { CameraCapture } from '../components/CameraCapture';
 import { CurrencyInput } from '../components/CurrencyInput';
-import { EquipmentMaintenanceOverview, MaintenanceChecklist, MaintenanceChecklistHistory } from '../components/EquipmentMaintenance';
+import { EquipmentMaintenanceOverview } from '../components/EquipmentMaintenance';
 import { parseDate } from '../lib/dateUtils';
 import { format } from 'date-fns';
 import { cn } from '../lib/utils';
@@ -483,8 +483,8 @@ function EquipamentoDetalhe({ equipamento, manutencoes, locacoes, maintenanceLoa
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className={cn('px-2 py-0.5 rounded text-[9px] font-bold uppercase',
-                      m.tipo === 'Corretiva' ? 'bg-red-50 text-red-600' : m.tipo === 'Preditiva' ? 'bg-blue-50 text-blue-600' : 'bg-green-50 text-green-600')}>{m.tipo}</span>
-                    {m.periodicidade && m.periodicidade !== 'avulsa' && <span className="text-[10px] font-bold text-blue-600">{maintenanceLabel(m)}{m.checklistCompleto === false ? ' · Parcial' : ''}</span>}
+                      m.tipo === 'Corretiva' ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600')}>{m.tipo}</span>
+                    {m.periodicidade && m.periodicidade !== 'avulsa' && <span className="text-[10px] font-bold text-blue-600">{maintenanceLabel(m)}</span>}
                     <span className="text-[11px] text-zinc-400 flex items-center gap-1"><Calendar className="w-3 h-3" />{parseDate(m.data) ? format(parseDate(m.data)!, 'dd/MM/yyyy') : '—'}</span>
                   </div>
                   {m.servicoRealizado && <p className="mt-2 text-sm font-semibold text-zinc-800 break-words">{m.servicoRealizado}</p>}
@@ -492,11 +492,10 @@ function EquipamentoDetalhe({ equipamento, manutencoes, locacoes, maintenanceLoa
                   {m.horimetro != null && <p className="mt-1 text-xs text-zinc-500">Horímetro: {m.horimetro.toLocaleString('pt-BR')} h</p>}
                   {m.custosInformados !== false && <p className="text-xs text-zinc-500 mt-1">
                     {m.horasEquipe || 0}h × {brl(m.custoHora || 0)} = {brl(m.valorMaoObra || 0)} mão de obra
-                    {(m.pecas?.length || 0) > 0 && ` · peças ${brl(m.pecas.reduce((a, p) => a + (p.valor || 0), 0))}`}
-                    {(m.outrosCustos?.length || 0) > 0 && ` · outros ${brl(m.outrosCustos.reduce((a, p) => a + (p.valor || 0), 0))}`}
+                    {(m.pecas?.length || 0) > 0 && ` · peças ${brl(m.pecas.reduce((a, p) => a + (p.valor || 0) * (p.quantidade ?? 1), 0))}`}
+                    {(m.outrosCustos?.length || 0) > 0 && ` · outros ${brl(m.outrosCustos.reduce((a, p) => a + (p.valor || 0) * (p.quantidade ?? 1), 0))}`}
                   </p>}
                   {m.observacoes && <p className="text-[11px] text-zinc-400 mt-0.5 break-words">{m.observacoes}</p>}
-                  <MaintenanceChecklistHistory record={m} />
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="text-sm font-black text-red-500">{m.custosInformados === false ? 'Sem custos informados' : brl(m.custoTotal || 0)}</span>
@@ -559,7 +558,7 @@ function EquipamentoDetalhe({ equipamento, manutencoes, locacoes, maintenanceLoa
         )}
       </Section>
 
-      {isAdmin && showManut && <ManutencaoModal equipamento={equipamento} manutencoes={manutencoes} onSaved={onChanged} onClose={() => setShowManut(false)} />}
+      {isAdmin && showManut && <ManutencaoModal equipamento={equipamento} onSaved={onChanged} onClose={() => setShowManut(false)} />}
       {isAdmin && showLoc && <LocacaoModal equipamentoId={equipamento.id} onSaved={onChanged} onClose={() => setShowLoc(false)} />}
     </div>
   );
@@ -938,16 +937,14 @@ function EquipamentoModal({ equipamento, equipamentos, onClose, onSaved, onDelet
 }
 
 // ── Modal: manutenção ───────────────────────────────────────────────────────
-function ManutencaoModal({ equipamento, manutencoes, onClose, onSaved }: { equipamento: Equipamento; manutencoes: EquipamentoManutencao[]; onClose: () => void; onSaved?: () => void }) {
+function ManutencaoModal({ equipamento, onClose, onSaved }: { equipamento: Equipamento; onClose: () => void; onSaved?: () => void }) {
   const { notify, isAdmin, user, userProfile } = useAuth();
   const [data, setData] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [tipo, setTipo] = useState<ManutencaoTipo>('Preventiva');
   const [periodicidade, setPeriodicidade] = useState<ManutencaoPeriodicidade>(isGeneratorEquipment(equipamento) ? 'mensal' : 'avulsa');
-  const [resultados, setResultados] = useState<Record<string, ManutencaoResultado>>({});
   const [servicoRealizado, setServicoRealizado] = useState('');
   const [horimetro, setHorimetro] = useState('');
   const [responsavelNome, setResponsavelNome] = useState('');
-  const [autorizacaoContratante, setAutorizacaoContratante] = useState(false);
   const [horas, setHoras] = useState<number | ''>('');
   const [custoHora, setCustoHora] = useState<number | ''>('');
   const [pecas, setPecas] = useState<CustoItem[]>([]);
@@ -957,8 +954,8 @@ function ManutencaoModal({ equipamento, manutencoes, onClose, onSaved }: { equip
   const [error, setError] = useState<string | null>(null);
 
   const maoObra = (typeof horas === 'number' ? horas : 0) * (typeof custoHora === 'number' ? custoHora : 0);
-  const somaPecas = pecas.reduce((a, p) => a + (p.valor || 0), 0);
-  const somaOutros = outros.reduce((a, p) => a + (p.valor || 0), 0);
+  const somaPecas = pecas.reduce((a, p) => a + (p.valor || 0) * (p.quantidade ?? 1), 0);
+  const somaOutros = outros.reduce((a, p) => a + (p.valor || 0) * (p.quantidade ?? 1), 0);
   const custoTotal = maoObra + somaPecas + somaOutros;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -972,10 +969,14 @@ function ManutencaoModal({ equipamento, manutencoes, onClose, onSaved }: { equip
     setError(null);
     setLoading(true);
     try {
-      const details = buildMaintenanceDetails({ data, periodicidade, resultados, servicoRealizado, horimetro, responsavelNome, autorizacaoContratante });
+      const details = buildMaintenanceDetails({ data, periodicidade, servicoRealizado, horimetro, responsavelNome });
       const amounts = [maoObra, custoTotal, typeof horas === 'number' ? horas : 0, typeof custoHora === 'number' ? custoHora : 0,
-        ...pecas.map(item => item.valor), ...outros.map(item => item.valor)];
+        ...pecas.flatMap(item => [item.valor, item.quantidade ?? 1]),
+        ...outros.flatMap(item => [item.valor, item.quantidade ?? 1])];
       if (amounts.some(value => !Number.isFinite(value) || value < 0)) throw new Error('Informe custos e horas válidos, sem valores negativos.');
+      if ([...pecas, ...outros].some(item => !Number.isInteger(item.quantidade ?? 1) || (item.quantidade ?? 1) < 1)) {
+        throw new Error('Informe uma quantidade inteira maior ou igual a 1.');
+      }
       await addDoc(collection(db, 'equipamento_manutencoes'), {
         ...details,
         equipamentoId: equipamento.id,
@@ -1016,19 +1017,17 @@ function ManutencaoModal({ equipamento, manutencoes, onClose, onSaved }: { equip
             <Field label="Data de realização" htmlFor="maintenance-date"><input id="maintenance-date" type="date" required max={format(new Date(), 'yyyy-MM-dd')} className={inputCls} value={data} onChange={e => setData(e.target.value)} /></Field>
             <Field label="Tipo" htmlFor="maintenance-type">
               <select id="maintenance-type" className={inputCls} value={tipo} onChange={e => setTipo(e.target.value as ManutencaoTipo)}>
-                {(['Preventiva', 'Corretiva', 'Preditiva'] as ManutencaoTipo[]).map(t => <option key={t} value={t}>{t}</option>)}
+                {(['Preventiva', 'Corretiva'] as ManutencaoTipo[]).map(t => <option key={t} value={t}>{t}</option>)}
               </select>
             </Field>
             <Field label="Periodicidade" htmlFor="maintenance-period">
               <select id="maintenance-period" className={inputCls} value={periodicidade} onChange={e => setPeriodicidade(e.target.value as ManutencaoPeriodicidade)}>
                 {MAINTENANCE_PERIODS.map(period => <option key={period} value={period}>{GENERATOR_MAINTENANCE_PLANS[period].label}</option>)}
-                <option value="avulsa">Avulsa / outros serviços</option>
+                <option value="avulsa">Avulso</option>
               </select>
             </Field>
           </div>
 
-          <MaintenanceChecklist periodicidade={periodicidade} resultados={resultados} onChange={setResultados} records={manutencoes}
-            autorizado={autorizacaoContratante} onAuthorizationChange={setAutorizacaoContratante} />
           <Field label={periodicidade === 'avulsa' ? 'Serviço realizado (obrigatório)' : 'Resumo do serviço (opcional)'} htmlFor="maintenance-service">
             <textarea id="maintenance-service" rows={2} required={periodicidade === 'avulsa'} className={cn(inputCls, 'resize-none')} placeholder="Descreva o serviço realizado ou os principais resultados da verificação." value={servicoRealizado} onChange={e => setServicoRealizado(e.target.value)} />
           </Field>
@@ -1066,7 +1065,7 @@ function ManutencaoModal({ equipamento, manutencoes, onClose, onSaved }: { equip
 }
 
 function ItemList({ titulo, itens, setItens }: { titulo: string; itens: CustoItem[]; setItens: (v: CustoItem[]) => void }) {
-  const add = () => setItens([...itens, { descricao: '', valor: 0 }]);
+  const add = () => setItens([...itens, { descricao: '', quantidade: 1, valor: 0 }]);
   const upd = (i: number, patch: Partial<CustoItem>) => setItens(itens.map((it, idx) => idx === i ? { ...it, ...patch } : it));
   const rem = (i: number) => setItens(itens.filter((_, idx) => idx !== i));
   return (
@@ -1076,10 +1075,23 @@ function ItemList({ titulo, itens, setItens }: { titulo: string; itens: CustoIte
         <button type="button" onClick={add} className="text-xs font-bold text-zinc-900 flex items-center gap-1"><Plus className="w-3.5 h-3.5" />Item</button>
       </div>
       {itens.map((it, i) => (
-        <div key={i} className="flex gap-2">
-          <input className={cn(inputCls, 'flex-1')} placeholder="Descrição" value={it.descricao} onChange={e => upd(i, { descricao: e.target.value })} />
-          <CurrencyInput value={it.valor || ''} onChange={v => upd(i, { valor: typeof v === 'number' ? v : 0 })} className={cn(inputCls, 'w-32')} placeholder="R$ 0,00" />
-          <button type="button" onClick={() => rem(i)} className="px-3 rounded-xl bg-red-50 text-red-500 hover:bg-red-100"><X className="w-4 h-4" /></button>
+        <div key={i} className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_90px_130px_auto] sm:items-center">
+          <input className={inputCls} placeholder="Descrição" value={it.descricao} onChange={e => upd(i, { descricao: e.target.value })} />
+          <input
+            type="number"
+            min="1"
+            step="1"
+            inputMode="numeric"
+            className={inputCls}
+            placeholder="Qtd."
+            value={it.quantidade ?? 1}
+            onChange={e => upd(i, { quantidade: Math.max(1, parseInt(e.target.value, 10) || 1) })}
+          />
+          <CurrencyInput value={it.valor || ''} onChange={v => upd(i, { valor: typeof v === 'number' ? v : 0 })} className={inputCls} placeholder="Valor unitário" />
+          <button type="button" onClick={() => rem(i)} className="h-10 px-3 rounded-xl bg-red-50 text-red-500 hover:bg-red-100"><X className="w-4 h-4 mx-auto" /></button>
+          <div className="sm:col-span-4 text-right text-xs text-zinc-500">
+            Subtotal: <span className="font-bold text-zinc-800">{brl((it.valor || 0) * (it.quantidade ?? 1))}</span>
+          </div>
         </div>
       ))}
     </div>

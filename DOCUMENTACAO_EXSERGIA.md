@@ -92,7 +92,6 @@ Principais tabelas:
 - `obras`
 - `atividades`
 - `materiais`
-- `checklists`
 - `progresso_diario`
 - `operadores`
 - `admin_access`
@@ -181,7 +180,6 @@ Permissões focadas em campo:
 - visualizar somente as notas/cupons que ele lançou;
 - retirar e devolver ferramentas;
 - ver ferramentas atualmente com ele;
-- preencher checklists;
 - atualizar progresso quando liberado pelo fluxo do app.
 
 Edição e alteração de informações sensíveis ficam restritas a administradores.
@@ -190,7 +188,7 @@ Edição e alteração de informações sensíveis ficam restritas a administrad
 
 ### Dashboard
 
-Mostra indicadores gerais, cards de resumo, últimas entregas, checklists recentes e atalhos de navegação.
+Mostra indicadores gerais, cards de resumo, últimas entregas e atalhos de navegação.
 
 Os botões `Ver todas` encaminham para as telas correspondentes.
 

@@ -172,7 +172,6 @@ Tabelas liberadas:
 - `obras`
 - `materiais`
 - `atividades`
-- `checklists`
 - `progresso_diario`
 - `tools`
 - `toolLogs`

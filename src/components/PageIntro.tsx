@@ -37,10 +37,6 @@ const TOURS: Record<string, Step[]> = {
     { selector: '[data-tour="mat-search"]', title: 'Busca', text: 'Encontre rápido por material, código ou fornecedor.' },
     { selector: '[data-tour="mat-list"]', title: 'Lista de entregas', text: 'Cada item mostra o status de conferência (Conferido, Divergente ou Pendente). Os valores aparecem só para quem tem acesso financeiro.' },
   ],
-  '/checklist': [
-    { selector: '[data-tour="check-header"]', title: 'Checklist Diário', text: 'A rotina de campo em 4 passos — o número aceso mostra em qual etapa você está.' },
-    { selector: '[data-tour="check-obra"]', title: 'Passo 1 — a obra', text: 'Escolha a obra do dia. Depois você confere os materiais (2), marca quem está presente (3) e lança o quanto foi executado (4).' },
-  ],
   '/operadores': [
     { selector: '[data-tour="ops-header"]', title: 'Gerenciar Equipe', text: 'Cadastro das pessoas: operadores de campo e encarregados de obra.' },
     { selector: '[data-tour="ops-tabs"]', title: 'Operadores e Encarregados', text: 'Alterne entre as duas tabelas. Lembre: cadastrar aqui não cria o login — a pessoa cria a conta com o mesmo e-mail.' },
@@ -57,7 +53,7 @@ const TOURS: Record<string, Step[]> = {
   ],
   '/relatorios': [
     { selector: '[data-tour="rel-header"]', title: 'Relatórios', text: 'Relatórios e indicadores gerenciais — e dá para exportar para Excel.' },
-    { selector: '[data-tour="rel-tabs"]', title: 'Tipos de relatório', text: 'Alterne entre Relatórios Diários, Ferramentas, Frota e o Dashboard BI.' },
+    { selector: '[data-tour="rel-tabs"]', title: 'Tipos de relatório', text: 'Alterne entre Ferramentas, Frota, NF/Cupom Fiscal e o Dashboard BI.' },
   ],
   '/frota': [
     { selector: '[data-tour="frota-header"]', title: 'Controle de Frota', text: 'Retirada e devolução de veículos, com foto do painel e localização.' },

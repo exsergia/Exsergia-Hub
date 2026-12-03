@@ -23,6 +23,7 @@ create table if not exists public.atividades (
   created_at timestamptz not null default now()
 );
 
+-- Mantida vazia por compatibilidade; o recurso de checklist diário foi removido.
 create table if not exists public.checklists (
   id text primary key default gen_random_uuid()::text,
   data jsonb not null default '{}'::jsonb,

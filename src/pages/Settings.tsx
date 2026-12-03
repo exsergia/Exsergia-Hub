@@ -8,7 +8,7 @@ import { useCollection } from '../lib/supabaseHooks';
 import { collection, doc, setDoc, updateDoc, deleteDoc, serverTimestamp } from '../lib/supabaseDb';
 
 const PREFS_KEY = 'prefs-notificacoes';
-const defaultPrefs = { materials: true, checklist: true, financial: false, updates: true };
+const defaultPrefs = { materials: true, financial: false, updates: true };
 
 // Quem pode GERENCIAR administradores (promover/remover). Restrito a esta lista — nem todo admin vê.
 const ADMIN_MANAGER_EMAILS = [
@@ -24,7 +24,10 @@ export default function Settings() {
   const [notifications, setNotifications] = useState(() => {
     try {
       const saved = localStorage.getItem(PREFS_KEY);
-      return saved ? { ...defaultPrefs, ...JSON.parse(saved) } : defaultPrefs;
+      if (!saved) return defaultPrefs;
+      const savedPrefs = JSON.parse(saved);
+      if (savedPrefs && typeof savedPrefs === 'object') delete savedPrefs.checklist;
+      return { ...defaultPrefs, ...savedPrefs };
     } catch {
       return defaultPrefs;
     }
@@ -119,12 +122,6 @@ export default function Settings() {
             desc="Receba avisos quando novos materiais forem registrados em qualquer obra."
             active={notifications.materials}
             onClick={() => handleToggle('materials')}
-          />
-          <NotificationItem 
-            title="Pendências de Checklist" 
-            desc="Lembretes diários para o preenchimento do Checklist Diário."
-            active={notifications.checklist}
-            onClick={() => handleToggle('checklist')}
           />
           <NotificationItem 
             title="Alertas Financeiros" 

@@ -55,13 +55,6 @@ export interface Atividade {
   equipeResponsavel?: string;
 }
 
-export interface Attachment {
-  name: string;
-  url: string;
-  type: string;
-  size: number;
-}
-
 export interface Tool {
   id: string;
   nome: string;
@@ -130,20 +123,6 @@ export interface VehicleLog {
   statusLog: 'Aberta' | 'Concluída';
   movementHash?: string;
   activityId?: string;
-}
-
-export interface Checklist {
-  id: string;
-  obraId: string;
-  operatorId: string;
-  data: any;
-  nomeResponsavel: string;
-  observacoes?: string;
-  photoUrl?: string;
-  attachments?: Attachment[];
-  equipeIds?: string[];
-  materiais: { materialId: string; qtdConferida: number }[];
-  progresso: { atividadeId: string; qtdExecutadaNoDia: number }[];
 }
 
 // ── Frente 1: NF / Cupom Fiscal ────────────────────────────────────────────
@@ -247,18 +226,12 @@ export interface Equipamento {
   createdAt?: any;
 }
 
-export type ManutencaoTipo = 'Preventiva' | 'Corretiva' | 'Preditiva';
-export type ManutencaoPeriodicidade = 'mensal' | 'bimestral' | 'semestral' | 'avulsa';
-export type ManutencaoResultado = 'realizado' | 'nao_aplicavel' | 'pendente';
-export interface ManutencaoChecklistItem {
-  id: string;
-  descricao: string;
-  resultado: ManutencaoResultado;
-}
-
+export type ManutencaoTipo = 'Preventiva' | 'Corretiva';
+export type ManutencaoPeriodicidade = 'mensal' | 'semestral' | 'avulsa';
 export interface CustoItem {
   descricao: string;
   valor: number;
+  quantidade?: number;
 }
 
 export interface EquipamentoManutencao {
@@ -275,10 +248,6 @@ export interface EquipamentoManutencao {
   observacoes?: string;
   periodicidade?: ManutencaoPeriodicidade;
   servicoRealizado?: string;
-  checklist?: ManutencaoChecklistItem[];
-  checklistVersao?: number;
-  checklistCompleto?: boolean;
-  autorizacaoContratante?: boolean;
   horimetro?: number | null;
   responsavelNome?: string;
   registradoPorId?: string;
